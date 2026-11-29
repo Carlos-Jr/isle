@@ -38,6 +38,7 @@ appear in the same place instead of in the middle of the screen.
 - [Voice assistant](#voice-assistant)
   - [The conversation](#the-conversation)
 - [AI usage](#ai-usage)
+- [System Monitor](#system-monitor)
 - [Resource usage](#resource-usage)
 - [Data & network](#data--network)
 - [Troubleshooting](#troubleshooting)
@@ -93,6 +94,17 @@ appear in the same place instead of in the middle of the screen.
   [Voice assistant](#voice-assistant).
 
 ## Installation
+
+To install the private build with the System Monitor and the OpenCode and Qwen Code quota cards,
+clone this repository while signed in to GitHub and run the installer from its checkout.
+
+```sh
+git clone https://github.com/Carlos-Jr/isle.git
+cd isle
+./install.sh
+```
+
+### Upstream release
 
 1. Run this in a terminal:
 
@@ -228,7 +240,7 @@ Click the gear right of the clock in the open island (or Isle's gear in the
   is behind it (windows and wallpaper) blurred, with a slider from clear to dark smoked glass; the top bar on a slider from glass (default) to black, and black anyway while a window reaches it (off by default);
   the island's shape, a notch joined to the top or a pill floating free;
   a little space below the island inside the bar (on by default); auto-hide (always, with a top bar that hides, or beside maximized windows; off by default); a 24- or 12-hour clock (or as GNOME's), and the date beside it; a standard or large open island; privacy dots; which pages the open island has (Music,
-  Notifications, Timer, Reminders, Shelf, Calendar, Apps, Devices, AI Usage) and whether it
+  Notifications, Timer, Reminders, Shelf, Calendar, Apps, Devices, AI Usage, System Monitor) and whether it
   has the AI assistant at all; a shortcut of your own for each page (none at first); world clocks, and their cities;
   the closed island inside the bar or hanging below it; with more than one
   display, on the main one, the one you are using, or all of them; opening when the
@@ -313,7 +325,7 @@ after 10 minutes, and a command is stopped after 30.
    | [Claude Code](https://docs.anthropic.com/en/docs/claude-code) | `curl -fsSL https://claude.ai/install.sh \| bash` (or `npm i -g @anthropic-ai/claude-code`) | run `claude` | Uses your Claude plan; Sonnet by default; Haiku is the fastest but follows the request's language and tools less reliably |
    | [Codex](https://github.com/openai/codex) (ChatGPT) | `npm i -g @openai/codex` | `codex login` | How Isle uses ChatGPT: your ChatGPT plan (Free works too, with lower limits), with the model your Codex uses |
    | [Grok](https://x.ai/build) | `curl -fsSL https://x.ai/cli/install.sh \| bash` | `grok login` | Uses your Grok plan (Free works too); Isle runs it in its own folder, kept to answering |
-   | [opencode](https://opencode.ai) | `curl -fsSL https://opencode.ai/install \| bash` | `opencode auth login` | Uses the providers you signed in to in opencode (your own API keys or subscriptions), with the model your opencode uses; Isle runs it in its own folders with every tool but web search turned off. No usage page: the providers bill you directly |
+   | [opencode](https://opencode.ai) | `curl -fsSL https://opencode.ai/install \| bash` | `opencode auth login` | Uses the providers you signed in to in opencode (your own API keys or subscriptions), with the model your opencode uses. Isle runs it in its own folders with every tool but web search turned off. The Usage page supports OpenCode Go |
    | [Pi](https://pi.dev) | `npm i -g @earendil-works/pi-coding-agent` | run `pi`, then `/login` (or an API key such as `ANTHROPIC_API_KEY`) | Uses the providers you signed in to in Pi, with the model your Pi uses; Isle runs it with no tools, extensions, skills or context files of yours, its conversations in a folder of its own. It does not search the web. Signed in to ChatGPT in Pi, only the models that account can use are offered (as Codex lists them). No usage page: the providers bill you directly |
    | [Antigravity](https://antigravity.google) | its installer | run `agy` | Its terms bar third-party tools from the service; Isle only runs the official `agy`, at your own risk |
 
@@ -422,6 +434,14 @@ with usage turned off it asks nothing at all. When ChatGPT can't be asked
 (offline, or Codex's sign-in ran out), its numbers come from Codex's own
 logs, as of your last use of Codex.
 
+**OpenCode** shows the 5-hour, weekly and monthly Go limits, including Go Plus and Go Teams.
+It uses the local OpenCode 2 CLI and Console sign-in, or the [Go usage API](https://opencode.ai/docs/console/go/#usage)
+with a saved Go API key. **Qwen Code** shows supported Alibaba Cloud Token Plan and Coding Plan
+quotas through the [Bailian CLI](https://help.aliyun.com/en/model-studio/cli/usage-quota).
+Sign in to that CLI's Console with `bl auth login --console --console-site international`
+for an international plan, or `bl auth login --console` for a China plan.
+Each provider has its own switch under **Settings → AI Usage**.
+
 **AI agents.** Isle connects to Claude Code and Codex when it finds them,
 also when you install one later, and says so once. It adds its hooks to
 `~/.claude/settings.json` (PermissionRequest, Notification and Stop) and to
@@ -529,6 +549,14 @@ data. Please [open an issue](../../issues) and paste it there.
 
 With a .deb, .rpm or AUR package, Isle's commands are in `/usr/bin`: run
 them by name alone (`isled --doctor`, `isled --report`).
+
+## System Monitor
+
+Open **System** in the island to see CPU load, GPU utilization when the driver exposes it,
+RAM use and download and upload speeds. Isle samples while the page is open.
+Under **Settings → Island → Pages**, turn **System Monitor** on or off or move its tab.
+The **System Monitor** group on the same settings page controls the individual metrics
+and the refresh interval from 1 to 10 seconds.
 
 ## Uninstalling
 

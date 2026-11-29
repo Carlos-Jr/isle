@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 zickrian
 
-// Usage: how much of each AI plan's limits is used (Claude, ChatGPT as Codex saw it, Grok), a bar per
+// Usage: how much of each AI plan's limits is used, a bar per
 // limit. One provider at a time, scrolled through like a widget stack; no tab without any.
 
 import Clutter from 'gi://Clutter';
@@ -19,7 +19,13 @@ import {Page} from './page.js';
 /** A limit warns (an alert) and then turns red at these shares; Settings may move them (see `setMarks`). */
 const MARKS = {warn: 80, critical: 95};
 /** Each provider's colour, for its bars. */
-const ACCENTS = {claude: [0.85, 0.47, 0.34], codex: [0.06, 0.64, 0.5], grok: [0.93, 0.94, 0.96]};
+const ACCENTS = {
+    claude: [0.85, 0.47, 0.34],
+    codex: [0.06, 0.64, 0.5],
+    grok: [0.93, 0.94, 0.96],
+    opencode: [0.62, 0.76, 0.94],
+    qwen: [0.72, 0.62, 0.96],
+};
 const FALLBACK = Palette.BLUE;
 /** How far a scroll goes before it moves to the next provider. */
 const WHEEL_STEP = 1;
@@ -91,7 +97,7 @@ const Bar = GObject.registerClass({
 export const UsagePage = GObject.registerClass(
 class UsagePage extends Page {
     /** `height` is the expanded island's page height. */
-    _init(daemon, {height}) {
+    _init(daemon, settings, {height}) {
         super._init(daemon, {
             style_class: 'isle-page isle-usage',
             layout_manager: new Clutter.BinLayout(),
@@ -99,6 +105,7 @@ class UsagePage extends Page {
             reactive: true,
         });
         this.name = 'usage';
+        this._settings = settings;
         this._marks = {...MARKS};
         /** The provider shown, by id, so a refresh keeps it. */
         this._shown = null;
@@ -120,7 +127,10 @@ class UsagePage extends Page {
 
     /** As isled last read them. */
     _providers() {
-        return this.daemon.state.usage?.providers ?? [];
+        if (!this._settings.get_boolean('usage-enabled'))
+            return [];
+        return (this.daemon.state.usage?.providers ?? []).filter(({id}) =>
+            (id !== 'opencode' && id !== 'qwen') || this._settings.get_boolean(`usage-${id}`));
     }
 
     /** Only with a provider found (Claude Code or Codex signed in) and usage turned on. */
@@ -307,8 +317,12 @@ class UsagePage extends Page {
         const limits = new St.BoxLayout({...VERTICAL, style_class: 'isle-usage-limits'});
         for (const window of provider.windows.slice(0, 3))
             limits.add_child(this._limit(window, accent));
-        if (provider.windows.length === 0)
-            limits.add_child(label(provider.empty || 'No limits reported yet', 'isle-usage-empty'));
+        if (provider.windows.length === 0) {
+            const empty = label(provider.empty || 'No limits reported yet', 'isle-usage-empty');
+            empty.clutter_text.line_wrap = true;
+            empty.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+            limits.add_child(empty);
+        }
         content.add_child(limits);
         return content;
     }

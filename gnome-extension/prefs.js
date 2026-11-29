@@ -104,16 +104,13 @@ export default class IslePreferences extends ExtensionPreferences {
         return page;
     }
 
-    // AI plan usage: only the providers signed in on this computer are listed.
+    // AI plan usage and the source used for each plan.
     _usagePage(settings, window) {
         const page = new Adw.PreferencesPage({title: 'AI Usage', icon_name: 'power-profile-performance-symbolic'});
         const found = usageProviders();
         const group = new Adw.PreferencesGroup({
             title: 'AI Usage',
-            description: found.length
-                ? 'How much of your plans\' limits is used, on a Usage page in the open island, with a warning ' +
-                  'as one nears its end. Found from the apps you are signed in to; nothing else to set up.'
-                : 'Sign in to Claude Code, Codex or Grok and your plan shows up here.',
+            description: 'See how much of each supported plan you have used and get a warning as you approach a limit.',
         });
         const enabled = switchRow(settings, 'usage-enabled', 'Show AI usage', 'The Usage page and its warnings');
         group.add(enabled);
@@ -135,11 +132,10 @@ export default class IslePreferences extends ExtensionPreferences {
             ordered.forEach(id => settings.disconnect(id));
             return false;
         });
-        for (const row of found.length ? [...rows, warn, critical] : []) {
+        for (const row of [...rows, warn, critical]) {
             settings.bind('usage-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
             group.add(row);
         }
-        enabled.sensitive = found.length > 0;
         page.add(group);
 
         // Only the AIs found on this computer; none, and the group is not there at all.
@@ -456,6 +452,7 @@ export default class IslePreferences extends ExtensionPreferences {
             settings.set_string('super-v', 'calendar');
         page.add(shortcutsGroup(settings));
         page.add(appUsageGroup(settings, window));
+        page.add(systemMonitorGroup(settings));
         page.add(worldClocksGroup(settings, window));
 
         const alerts = new Adw.PreferencesGroup({title: 'Alerts'});
@@ -995,7 +992,8 @@ const PAGES = [
 /** The pages a shortcut of their own may open from anywhere, as the controller's SHORTCUT_PAGES, with their names. */
 const SHORTCUT_PAGES = [...PAGES.map(([name, title, iconName]) => [name, title, iconName]),
     ['apps', 'Apps', 'view-app-grid-symbolic'], ['devices', 'Devices', 'bluetooth-active-symbolic'],
-    ['usage', 'AI Usage', 'power-profile-performance-symbolic']];
+    ['usage', 'AI Usage', 'power-profile-performance-symbolic'],
+    ['system', 'System Monitor', 'computer-symbolic']];
 
 /** A shortcut per page, none at first: GNOME's own shortcuts keep their keys (see `shortcutRow`). */
 function shortcutsGroup(settings) {
@@ -1102,7 +1100,7 @@ function pagesGroup(settings, window) {
         });
         return [name, row];
     });
-    // The Apps, Devices and Usage pages' own switches, here too, so every tab is in one place.
+    // Pages with their own switches still belong in the tab order.
     const apps = switchRow(settings, 'app-usage', 'Apps', 'Time spent in each app, kept on this computer for 30 days');
     apps.add_prefix(new Gtk.Image({icon_name: 'view-app-grid-symbolic'}));
     const devices = switchRow(settings, 'devices-page', 'Devices',
@@ -1110,17 +1108,14 @@ function pagesGroup(settings, window) {
     devices.add_prefix(new Gtk.Image({icon_name: 'bluetooth-active-symbolic'}));
     const usage = switchRow(settings, 'usage-enabled', 'AI Usage', 'Your AI plans’ limits, and warnings as one nears its end');
     usage.add_prefix(new Gtk.Image({icon_name: 'power-profile-performance-symbolic'}));
-    // Only its switch goes grey: its tab can still be moved meanwhile.
-    if (!usageProviders().length) {
-        lockSwitch(usage, true);
-        usage.subtitle = 'Sign in to Claude Code, Codex or Grok to see your plan';
-    }
+    const system = switchRow(settings, 'system-enabled', 'System Monitor', 'Live CPU, GPU, memory and network usage');
+    system.add_prefix(new Gtk.Image({icon_name: 'computer-symbolic'}));
     // Not a page but the ✦ beside the tabs: turning it off is how to use Isle without any AI.
     const assistant = switchRow(settings, 'voice-assistant', 'AI Assistant', 'The ✦ in the open island and its shortcut');
     assistant.add_prefix(new Gtk.Image({icon_name: 'audio-input-microphone-symbolic'}));
 
     // Every page's row by name, each with arrows to move its tab; laid out in the tabs' order, the assistant last.
-    const byName = new Map([...rows, ['apps', apps], ['devices', devices], ['usage', usage]]);
+    const byName = new Map([...rows, ['apps', apps], ['devices', devices], ['usage', usage], ['system', system]]);
     const order = () => pageOrder(settings.get_strv('page-order'));
     const arrows = new Map();
     for (const [name, row] of byName) {
@@ -1192,6 +1187,22 @@ function lockSwitch(row, locked) {
 }
 
 /** What the Apps page keeps, and a way to forget it; its switch is with the other pages. */
+function systemMonitorGroup(settings) {
+    const group = new Adw.PreferencesGroup({title: 'System Monitor'});
+    const rows = [
+        switchRow(settings, 'system-cpu', 'CPU', 'Combined use across all processors'),
+        switchRow(settings, 'system-gpu', 'GPU', 'Utilization when reported by the graphics driver'),
+        switchRow(settings, 'system-memory', 'Memory', 'Used and total RAM'),
+        switchRow(settings, 'system-network', 'Network', 'Download and upload speeds'),
+        spinRow(settings, 'system-interval', 'Refresh interval', 'Seconds between samples while the page is open', 1, 10),
+    ];
+    for (const row of rows) {
+        settings.bind('system-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
+        group.add(row);
+    }
+    return group;
+}
+
 function appUsageGroup(settings, window) {
     const group = new Adw.PreferencesGroup({
         title: 'App Usage',
@@ -1555,7 +1566,7 @@ function nvmBins(home) {
     return versions.map(name => GLib.build_filenamev([root, name, 'bin']));
 }
 
-/** The AI providers signed in here, as rows to switch: Claude Code's sign-in, Codex's (or its logs), and Grok's. */
+/** Existing sign-ins, plus providers whose CLI and account support are checked by isled. */
 // Where isled reads them (usage.rs): Claude Code's config dir, the user's Codex home and Isle's own.
 function usageProviders() {
     const providers = [];
@@ -1568,6 +1579,10 @@ function usageProviders() {
         providers.push({key: 'usage-codex', title: 'ChatGPT', subtitle: 'Signed in with Codex'});
     if (GLib.file_test(GLib.build_filenamev([grokHome(), 'auth.json']), GLib.FileTest.EXISTS))
         providers.push({key: 'usage-grok', title: 'Grok', subtitle: 'Signed in with Grok'});
+    providers.push(
+        {key: 'usage-opencode', title: 'OpenCode', subtitle: 'OpenCode Go and supported Console limits'},
+        {key: 'usage-qwen', title: 'Qwen Code', subtitle: 'Supported Qwen Code plans'},
+    );
     return providers;
 }
 
