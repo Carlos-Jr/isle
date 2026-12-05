@@ -10,6 +10,7 @@ use serde_json::Value;
 use tokio::process::Command;
 
 use super::{Provider, Window, rfc3339_ms, run_quota_cli};
+use crate::assistant::Installed;
 use crate::clock::now_ms;
 
 const GO_USAGE: &str = "https://opencode.ai/inference/go/v1/usage";
